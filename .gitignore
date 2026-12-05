@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+downloads/
+uploads/
+bin/
+.venv/
+venv/
+*.part
+*.ytdl
+server.log
+server.err.log
+

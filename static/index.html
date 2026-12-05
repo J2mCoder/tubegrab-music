@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>TubeGrab Music — Téléchargeur & métadonnées musicales</title>
+  <meta name="description" content="Recherchez et téléchargez de la musique (YouTube, Internet Archive, Jamendo), éditez les métadonnées et la pochette de vos fichiers audio en local.">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="aurora" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="TubeGrab Music, accueil">
+      <span class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M9 18V6.5l9-2v11" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="6.8" cy="18" r="2.3" stroke="currentColor" stroke-width="1.9"/>
+          <circle cx="15.8" cy="15.5" r="2.3" stroke="currentColor" stroke-width="1.9"/>
+        </svg>
+      </span>
+      <span class="brand-name">Tube<span>Grab</span> Music</span>
+    </a>
+
+    <nav class="tabs" id="main-tabs" role="tablist" aria-label="Sections">
+      <button class="tab active" type="button" role="tab" aria-selected="true" data-tab="video">Vidéo</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="music">Musique</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="metadata">Métadonnées</button>
+    </nav>
+
+    <div class="topbar-right">
+      <span class="pill" id="health-pill" title="État du moteur de téléchargement">
+        <span class="dot" id="health-dot"></span>
+        <span id="health-text">Vérification…</span>
+      </span>
+      <button class="ghost-btn" id="open-folder-btn" type="button" title="Ouvrir le dossier des téléchargements">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2l2 2.2h7.8A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-10Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        <span>Dossier</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- ============================================================ VIDEO -->
+    <section class="tab-panel" id="tab-video">
+      <section class="hero">
+        <span class="eyebrow">
+          <span class="eyebrow-dot"></span>
+          yt-dlp · 1 752 sites · 100 % local
+        </span>
+        <h1>Téléchargez vos vidéos<br><span class="grad">en qualité maximale.</span></h1>
+        <p class="sub">YouTube, TikTok, X, Instagram, Vimeo… Jusqu'à 8K, AV1, HDR et audio 320 kbps. Fusion vidéo + audio automatique.</p>
+
+        <form class="url-box" id="url-form" autocomplete="off">
+          <span class="url-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M10.6 13.4a4 4 0 0 0 5.66 0l2.83-2.83a4 4 0 1 0-5.66-5.66l-1.4 1.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M13.4 10.6a4 4 0 0 0-5.66 0l-2.83 2.83a4 4 0 1 0 5.66 5.66l1.4-1.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          </span>
+          <input id="url-input" type="text" inputmode="url" spellcheck="false"
+                 placeholder="Collez un lien YouTube, TikTok, X, Instagram…" aria-label="Lien de la vidéo" required>
+          <button type="button" class="icon-btn" id="paste-btn" title="Coller depuis le presse-papiers" aria-label="Coller">
+            <svg viewBox="0 0 24 24" fill="none"><rect x="8" y="4" width="8" height="4" rx="1.4" stroke="currentColor" stroke-width="1.6"/><path d="M8 6H6.5A1.5 1.5 0 0 0 5 7.5v11A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-11A1.5 1.5 0 0 0 17.5 6H16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </button>
+          <button type="submit" class="primary-btn" id="analyze-btn">
+            <span class="btn-label">Analyser</span>
+            <span class="spinner" hidden></span>
+          </button>
+        </form>
+
+        <div class="hint-row">
+          <span>1 752 sites via yt-dlp · Shorts · Reels · playlists</span>
+          <span class="kbd-hint"><kbd>Ctrl</kbd> + <kbd>V</kbd> puis <kbd>Entrée</kbd></span>
+        </div>
+
+        <details class="advanced" id="advanced-panel">
+          <summary>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="16" cy="7" r="2.2" stroke="currentColor" stroke-width="1.7"/><circle cx="10" cy="17" r="2.2" stroke="currentColor" stroke-width="1.7"/></svg>
+            <span>Options avancées</span>
+            <span class="advanced-tag">cookies · proxy · anti-bot</span>
+          </summary>
+          <div class="advanced-grid">
+            <label class="field">
+              <span class="opt-label">Cookies navigateur</span>
+              <div class="select-wrap">
+                <select id="browser-select">
+                  <option value="">Aucun</option>
+                  <option value="firefox">Firefox</option>
+                  <option value="chrome">Chrome</option>
+                  <option value="edge">Edge</option>
+                  <option value="brave">Brave</option>
+                  <option value="opera">Opera</option>
+                  <option value="vivaldi">Vivaldi</option>
+                </select>
+              </div>
+            </label>
+            <label class="field">
+              <span class="opt-label">Proxy (optionnel)</span>
+              <input id="proxy-input" type="text" placeholder="http://127.0.0.1:8080" spellcheck="false" autocomplete="off">
+            </label>
+            <label class="check" id="impersonate-row">
+              <input id="impersonate-check" type="checkbox">
+              <span>Impersonation navigateur <em>(sites anti-bot)</em></span>
+            </label>
+          </div>
+          <p class="advanced-note" id="advanced-note">
+            Cookies : utiles pour les contenus privés ou connectés. Fermez Chrome/Edge avant de lancer,
+            ou déposez un <code>cookies.txt</code> dans le dossier de l'application.
+          </p>
+        </details>
+
+        <div class="banner" id="ffmpeg-banner" hidden>
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 8v5m0 3.5v.01M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div>
+            <strong>ffmpeg est introuvable.</strong>
+            La fusion vidéo + audio et la conversion MP3 en ont besoin.
+            Lancez <code>powershell -ExecutionPolicy Bypass -File setup.ps1</code> puis redémarrez le serveur.
+          </div>
+        </div>
+      </section>
+
+      <section id="result" class="result" aria-live="polite"></section>
+    </section>
+
+    <!-- ============================================================ MUSIQUE -->
+    <section class="tab-panel" id="tab-music" hidden>
+      <section class="hero">
+        <span class="eyebrow">
+          <span class="eyebrow-dot"></span>
+          Recherche multi-sources · pochette incluse
+        </span>
+        <h1>Cherchez votre musique,<br><span class="grad">téléchargez-la taguée.</span></h1>
+        <p class="sub">YouTube, Internet Archive et Jamendo. Titre, artiste, album et pochette sont intégrés automatiquement dans le fichier.</p>
+
+        <form class="url-box" id="music-form" autocomplete="off">
+          <span class="url-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </span>
+          <input id="music-input" type="text" placeholder="Titre, artiste, album…" aria-label="Recherche musicale" required>
+          <button type="submit" class="primary-btn" id="music-search-btn">
+            <span class="btn-label">Rechercher</span>
+            <span class="spinner" hidden></span>
+          </button>
+        </form>
+
+        <div class="music-options">
+          <div class="source-row" id="source-row" role="group" aria-label="Source de recherche">
+            <button type="button" class="source-chip active" data-source="youtube">YouTube</button>
+            <button type="button" class="source-chip" data-source="archive">Internet Archive</button>
+            <button type="button" class="source-chip" data-source="jamendo">Jamendo</button>
+          </div>
+          <label class="format-inline">
+            <span class="opt-label">Format</span>
+            <div class="select-wrap">
+              <select id="music-format">
+                <option value="mp3">MP3 · 320 kbps</option>
+                <option value="m4a">M4A · AAC</option>
+                <option value="flac">FLAC · sans perte</option>
+                <option value="ogg">OGG · Vorbis/Opus</option>
+              </select>
+            </div>
+          </label>
+        </div>
+        <p class="source-note" id="source-note" hidden></p>
+      </section>
+
+      <section id="music-results" class="music-results" aria-live="polite"></section>
+    </section>
+
+    <!-- ========================================================= MÉTADONNÉES -->
+    <section class="tab-panel" id="tab-metadata" hidden>
+      <section class="hero">
+        <span class="eyebrow">
+          <span class="eyebrow-dot"></span>
+          MP3 · M4A · FLAC · OGG
+        </span>
+        <h1>Métadonnées<br><span class="grad">& pochette.</span></h1>
+        <p class="sub">Déposez un fichier audio pour modifier ses tags et intégrer une pochette. Tout est traité sur votre machine.</p>
+      </section>
+
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choisir un fichier audio">
+        <input type="file" id="meta-file" accept=".mp3,.m4a,.flac,.ogg,.opus" hidden>
+        <span class="dropzone-icon">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0 4.5 4.5M12 4 7.5 8.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </span>
+        <strong>Déposez un fichier audio</strong>
+        <span>ou cliquez pour choisir · MP3, M4A, FLAC, OGG</span>
+      </div>
+
+      <section class="meta-editor" id="meta-editor" hidden>
+        <div class="meta-cover">
+          <div class="cover-frame" id="cover-frame">
+            <span class="cover-fallback">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 18V6.5l9-2v11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.8" cy="18" r="2.3" stroke="currentColor" stroke-width="1.7"/><circle cx="15.8" cy="15.5" r="2.3" stroke="currentColor" stroke-width="1.7"/></svg>
+            </span>
+          </div>
+          <input type="file" id="cover-file" accept="image/png,image/jpeg,image/webp" hidden>
+          <div class="cover-actions">
+            <button class="ghost-btn" id="cover-pick" type="button">Changer</button>
+            <button class="ghost-btn" id="cover-remove" type="button">Retirer</button>
+          </div>
+          <p class="meta-file-info" id="meta-file-info"></p>
+        </div>
+
+        <div class="meta-fields">
+          <label class="field"><span class="opt-label">Titre</span><input id="meta-title" type="text" autocomplete="off"></label>
+          <label class="field"><span class="opt-label">Artiste</span><input id="meta-artist" type="text" autocomplete="off"></label>
+          <label class="field"><span class="opt-label">Album</span><input id="meta-album" type="text" autocomplete="off"></label>
+          <label class="field"><span class="opt-label">Artiste de l'album</span><input id="meta-albumartist" type="text" autocomplete="off"></label>
+          <label class="field"><span class="opt-label">Année</span><input id="meta-year" type="text" placeholder="2026" autocomplete="off"></label>
+          <label class="field"><span class="opt-label">Genre</span><input id="meta-genre" type="text" autocomplete="off"></label>
+          <label class="field"><span class="opt-label">Piste</span><input id="meta-track" type="text" placeholder="3/12" autocomplete="off"></label>
+          <label class="field"><span class="opt-label">Disque</span><input id="meta-disc" type="text" placeholder="1/2" autocomplete="off"></label>
+          <label class="field"><span class="opt-label">Compositeur</span><input id="meta-composer" type="text" autocomplete="off"></label>
+          <label class="field field-wide"><span class="opt-label">Commentaire</span><input id="meta-comment" type="text" autocomplete="off"></label>
+        </div>
+      </section>
+
+      <div class="meta-actions" id="meta-actions" hidden>
+        <span class="meta-actions-name" id="meta-actions-name"></span>
+        <a class="ghost-btn" id="meta-download" href="#">Télécharger le fichier</a>
+        <button class="primary-btn" id="meta-save" type="button">Enregistrer les métadonnées</button>
+      </div>
+    </section>
+
+    <!-- ============================================================== QUEUE -->
+    <section class="panel" id="queue-section">
+      <div class="panel-head">
+        <div>
+          <h2>Téléchargements</h2>
+          <p class="panel-sub">Les fichiers apparaissent ici dès qu'ils sont prêts.</p>
+        </div>
+        <span class="count" id="queue-count">0</span>
+      </div>
+      <div id="queue" class="queue">
+        <div class="empty" id="queue-empty">
+          <span class="empty-icon">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 17v1.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          </span>
+          <strong>Aucun téléchargement pour l'instant</strong>
+          <span>Collez un lien ou cherchez une chanson pour commencer.</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>TubeGrab Music · propulsé par <a href="https://github.com/yt-dlp/yt-dlp" target="_blank" rel="noreferrer">yt-dlp</a> &amp; <a href="https://mutagen.readthedocs.io" target="_blank" rel="noreferrer">mutagen</a></span>
+    <span class="footer-sep">•</span>
+    <span>Vos fichiers restent sur votre machine</span>
+    <span class="footer-sep">•</span>
+    <span id="download-dir" class="mono"></span>
+  </footer>
+
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <div class="noscript">Activez JavaScript pour utiliser l'interface.</div>
+  </noscript>
+
+  <script src="/static/app.js"></script>
+  <script src="/static/music.js"></script>
+  <script src="/static/metadata.js"></script>
+</body>
+</html>
