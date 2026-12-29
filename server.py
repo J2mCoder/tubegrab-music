@@ -17,6 +17,7 @@ import threading
 import time
 import uuid
 import webbrowser
+import zipfile
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlparse
@@ -293,6 +294,40 @@ class Handler(BaseHTTPRequestHandler):
                 if found:
                     task, file_path = found
                     self._serve_file(file_path, download_name=task.filename or os.path.basename(file_path), inline=True)
+                return
+
+            if path == "/api/uploads/zip":
+                # Download a whole batch (album) as one zip of the uploaded files.
+                entries = []
+                for upload_id in query.get("id") or []:
+                    file_path = upload_file(upload_id)
+                    if file_path:
+                        clean_id = re.sub(r"[^0-9a-f]", "", upload_id.lower())
+                        entries.append((clean_id, file_path))
+                if not entries:
+                    self._send_error_json("Fichier introuvable.", 404)
+                    return
+
+                zip_path = os.path.join(UPLOAD_DIR, uuid.uuid4().hex + ".zip")
+                used_names: set[str] = set()
+                try:
+                    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
+                        for clean_id, file_path in entries:
+                            name = upload_info(clean_id).get("filename") or os.path.basename(file_path)
+                            name = os.path.basename(name) or os.path.basename(file_path)
+                            stem, ext = os.path.splitext(name)
+                            candidate, suffix = name, 2
+                            while candidate in used_names:
+                                candidate = f"{stem} ({suffix}){ext}"
+                                suffix += 1
+                            used_names.add(candidate)
+                            archive.write(file_path, candidate)
+                    self._serve_file(zip_path, download_name="album.zip")
+                finally:
+                    try:
+                        os.remove(zip_path)
+                    except OSError:
+                        pass
                 return
 
             if path == "/api/upload/file":

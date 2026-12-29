@@ -1285,6 +1285,95 @@ select option { background: #14141e; color: var(--text); }
 .meta-fields input:focus { border-color: rgba(255, 45, 85, 0.55); background: rgba(0, 0, 0, 0.4); }
 .field-wide { grid-column: 1 / -1; }
 
+.meta-fields-title {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* --------------------------------------------------------- batch album edit */
+.batch-songs {
+  margin-top: 18px;
+  padding: 20px 22px 22px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  backdrop-filter: blur(18px);
+  animation: rise 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.batch-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.batch-head h3 { margin: 0; font-size: 15px; font-weight: 750; }
+.batch-head p { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; max-width: 640px; }
+
+.batch-cols, .batch-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.2fr) 1.4fr 1.2fr 88px;
+  gap: 10px;
+  align-items: center;
+}
+
+.batch-cols {
+  margin-top: 16px;
+  padding: 0 12px 7px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.batch-list { display: flex; flex-direction: column; gap: 8px; }
+
+.batch-row {
+  padding: 10px 12px;
+  border: 1px solid var(--stroke);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.batch-name { min-width: 0; display: flex; align-items: center; gap: 9px; }
+.batch-index {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px; height: 26px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-soft);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+.batch-name span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.batch-row input {
+  width: 100%;
+  height: 40px;
+  min-width: 0;
+  padding: 0 11px;
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s, background 0.2s;
+}
+.batch-row input:focus { border-color: rgba(255, 45, 85, 0.55); background: rgba(0, 0, 0, 0.4); }
+.batch-row input::placeholder { color: #6c6c80; }
+
 .meta-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1321,6 +1410,9 @@ select option { background: #14141e; color: var(--text); }
   .dl-cover { aspect-ratio: 16 / 10; }
   .meta-editor { grid-template-columns: 1fr; }
   .meta-cover { max-width: 240px; }
+  .batch-cols { display: none; }
+  .batch-row { grid-template-columns: 1fr 1fr; }
+  .batch-name { grid-column: 1 / -1; }
 }
 
 @media (max-width: 620px) {
@@ -1355,6 +1447,8 @@ select option { background: #14141e; color: var(--text); }
   .track .primary-btn { grid-column: 1 / -1; width: 100%; }
   .meta-fields { grid-template-columns: 1fr; }
   .field-wide { grid-column: auto; }
+  .batch-row { grid-template-columns: 1fr; }
+  .batch-name { grid-column: auto; }
   .meta-actions-name { max-width: 100%; }
   .meta-actions { justify-content: stretch; }
   .meta-actions .primary-btn { width: 100%; justify-content: center; }

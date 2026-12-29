@@ -179,16 +179,16 @@
           MP3 · M4A · FLAC · OGG
         </span>
         <h1>Métadonnées<br><span class="grad">& pochette.</span></h1>
-        <p class="sub">Déposez un fichier audio pour modifier ses tags et intégrer une pochette. Tout est traité sur votre machine.</p>
+        <p class="sub">Déposez une chanson ou tout un album : même pochette et mêmes métadonnées pour toutes les pistes, seuls le titre et la collaboration changent. Tout est traité sur votre machine.</p>
       </section>
 
-      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choisir un fichier audio">
-        <input type="file" id="meta-file" accept=".mp3,.m4a,.flac,.ogg,.opus" hidden>
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choisir un ou plusieurs fichiers audio">
+        <input type="file" id="meta-file" accept=".mp3,.m4a,.flac,.ogg,.opus" multiple hidden>
         <span class="dropzone-icon">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0 4.5 4.5M12 4 7.5 8.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         </span>
-        <strong>Déposez un fichier audio</strong>
-        <span>ou cliquez pour choisir · MP3, M4A, FLAC, OGG</span>
+        <strong>Déposez une chanson ou un album entier</strong>
+        <span>ou cliquez pour choisir · MP3, M4A, FLAC, OGG · sélection multiple possible</span>
       </div>
 
       <section class="meta-editor" id="meta-editor" hidden>
@@ -207,21 +207,35 @@
         </div>
 
         <div class="meta-fields">
-          <label class="field"><span class="opt-label">Titre</span><input id="meta-title" type="text" autocomplete="off"></label>
-          <label class="field"><span class="opt-label">Artiste</span><input id="meta-artist" type="text" autocomplete="off"></label>
+          <p class="meta-fields-title">Métadonnées communes à l'album</p>
+          <label class="field"><span class="opt-label">Artiste principal</span><input id="meta-artist" type="text" autocomplete="off"></label>
           <label class="field"><span class="opt-label">Album</span><input id="meta-album" type="text" autocomplete="off"></label>
           <label class="field"><span class="opt-label">Artiste de l'album</span><input id="meta-albumartist" type="text" autocomplete="off"></label>
           <label class="field"><span class="opt-label">Année</span><input id="meta-year" type="text" placeholder="2026" autocomplete="off"></label>
           <label class="field"><span class="opt-label">Genre</span><input id="meta-genre" type="text" autocomplete="off"></label>
-          <label class="field"><span class="opt-label">Piste</span><input id="meta-track" type="text" placeholder="3/12" autocomplete="off"></label>
-          <label class="field"><span class="opt-label">Disque</span><input id="meta-disc" type="text" placeholder="1/2" autocomplete="off"></label>
+          <label class="field"><span class="opt-label">Disque</span><input id="meta-disc" type="text" placeholder="1" autocomplete="off"></label>
           <label class="field"><span class="opt-label">Compositeur</span><input id="meta-composer" type="text" autocomplete="off"></label>
           <label class="field field-wide"><span class="opt-label">Commentaire</span><input id="meta-comment" type="text" autocomplete="off"></label>
         </div>
       </section>
 
+      <section class="batch-songs" id="batch-songs" hidden>
+        <div class="batch-head">
+          <div>
+            <h3>Chansons de l'album</h3>
+            <p>Même pochette et mêmes métadonnées pour toutes. Seuls le titre, la collaboration et le numéro de piste changent par chanson.</p>
+          </div>
+          <span class="count" id="batch-count">0</span>
+        </div>
+        <div class="batch-cols" aria-hidden="true">
+          <span>Fichier</span><span>Titre</span><span>Collaboration (feat.)</span><span>Piste</span>
+        </div>
+        <div id="batch-list" class="batch-list"></div>
+      </section>
+
       <div class="meta-actions" id="meta-actions" hidden>
         <span class="meta-actions-name" id="meta-actions-name"></span>
+        <a class="ghost-btn" id="meta-download-all" href="#" hidden>Télécharger tout (.zip)</a>
         <a class="ghost-btn" id="meta-download" href="#">Télécharger le fichier</a>
         <button class="primary-btn" id="meta-save" type="button">Enregistrer les métadonnées</button>
       </div>

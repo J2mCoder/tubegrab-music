@@ -36,8 +36,11 @@ conversion OGG fonctionnent immédiatement. S'il manque, lancez
 1. **Vidéo** : collez un lien YouTube, TikTok, X, Instagram… puis Analysez.
 2. **Musique** : tapez un titre, choisissez la source et le format, puis
    téléchargez. Les tags et la pochette sont écrits automatiquement.
-3. **Métadonnées** : déposez un fichier audio, modifiez les champs et la
-   pochette, enregistrez puis téléchargez le fichier modifié.
+3. **Métadonnées** : déposez une chanson ou tout un album. La pochette et les
+   métadonnées communes (album, année, genre…) s'appliquent à toutes les
+   pistes ; seul le titre, la collaboration (feat.) et le numéro de piste se
+   règlent par chanson. Enregistrez puis téléchargez le fichier, ou tout
+   l'album en `.zip`.
 
 Les fichiers téléchargés sont enregistrés dans `downloads/`. Les fichiers
 importés dans l'éditeur sont temporaires (`uploads/`, nettoyés après 24 h).
