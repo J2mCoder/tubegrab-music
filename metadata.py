@@ -1,8 +1,10 @@
-"""Music metadata: read and write tags + cover art.
+"""Music metadata: read and write tags + cover art + lyrics.
 
 Supported formats: MP3 (ID3), M4A/MP4, FLAC and OGG/Opus (Vorbis comments).
 The cover is embedded in the file itself: APIC frame for MP3, ``covr`` atom
 for MP4, native pictures for FLAC and ``metadata_block_picture`` for OGG.
+Lyrics use the USLT frame for MP3, the ``©lyr`` atom for M4A/MP4 and the
+``LYRICS`` Vorbis comment for FLAC/OGG/Opus (plain text or synced LRC).
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ from mutagen.id3 import (
     TPE2,
     TPOS,
     TRCK,
+    USLT,
     PictureType,
 )
 from mutagen.id3 import ID3NoHeaderError
@@ -39,7 +42,7 @@ SUPPORTED_EXTENSIONS = (".mp3", ".m4a", ".mp4", ".flac", ".ogg", ".opus")
 # Generic field names shared by every format.
 FIELDS = (
     "title", "artist", "album", "albumartist", "track",
-    "disc", "year", "genre", "comment", "composer",
+    "disc", "year", "genre", "comment", "composer", "lyrics",
 )
 
 VORBIS_KEYS = {
@@ -53,6 +56,7 @@ VORBIS_KEYS = {
     "genre": "genre",
     "comment": "comment",
     "composer": "composer",
+    "lyrics": "LYRICS",
 }
 
 def _sniff_kind(path: str) -> str | None:
@@ -86,6 +90,7 @@ MP4_KEYS = {
     "genre": "\xa9gen",
     "comment": "\xa9cmt",
     "composer": "\xa9wrt",
+    "lyrics": "\xa9lyr",
 }
 
 
@@ -195,6 +200,8 @@ def _read_mp3(path: str) -> dict[str, Any]:
     data["composer"] = first("TCOM")
     comment = tags.get("COMM::eng") or tags.get("COMM:") if tags else None
     data["comment"] = str(getattr(comment, "text", [""])[0]) if comment else ""
+    lyrics_frames = tags.getall("USLT") if tags else []
+    data["lyrics"] = str(lyrics_frames[0].text) if lyrics_frames else ""
 
     cover = None
     if tags:
@@ -302,7 +309,9 @@ def read_metadata(path: str) -> dict[str, Any]:
 
 # ------------------------------------------------------------------ write tags
 def _clean(fields: dict[str, Any]) -> dict[str, str]:
-    return {key: str(fields.get(key) or "").strip() for key in FIELDS}
+    clean = {key: str(fields.get(key) or "").strip() for key in FIELDS}
+    clean["lyrics"] = clean["lyrics"].replace("\r\n", "\n").replace("\r", "\n")
+    return clean
 
 
 def _write_mp3(path: str, fields: dict[str, str], cover: bytes | None) -> None:
@@ -348,6 +357,10 @@ def _write_mp3(path: str, fields: dict[str, str], cover: bytes | None) -> None:
     tags.delall("COMM")
     if fields["comment"]:
         tags.add(COMM(encoding=3, lang="eng", desc="", text=[fields["comment"]]))
+
+    tags.delall("USLT")
+    if fields["lyrics"]:
+        tags.add(USLT(encoding=3, lang="eng", desc="", text=fields["lyrics"]))
 
     if cover is not None:
         tags.delall("APIC")

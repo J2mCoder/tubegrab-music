@@ -207,6 +207,10 @@
               <div class="meta-online-bar">
                 <span class="meta-online-label">Recherche en ligne</span>
                 <button class="ghost-btn" id="meta-search-info" type="button">Chercher les infos</button>
+                <label class="meta-online-opt" title="Récupérer aussi les paroles lors de la recherche d'infos">
+                  <input type="checkbox" id="meta-info-lyrics">
+                  <span>avec paroles</span>
+                </label>
                 <button class="ghost-btn" id="cover-search" type="button">Chercher la pochette</button>
                 <button class="ghost-btn" id="cover-extract" type="button" disabled>Extraire l'image</button>
               </div>
@@ -235,6 +239,21 @@
                 <label class="field"><span class="opt-label">Disque</span><input id="meta-disc" type="text" placeholder="1" autocomplete="off"></label>
                 <label class="field"><span class="opt-label">Compositeur</span><input id="meta-composer" type="text" autocomplete="off"></label>
                 <label class="field field-wide"><span class="opt-label">Commentaire</span><input id="meta-comment" type="text" autocomplete="off"></label>
+                <div class="field field-wide lyrics-field">
+                  <div class="lyrics-head">
+                    <label class="opt-label" for="meta-lyrics">Paroles <span class="lyrics-mode" id="lyrics-mode"></span></label>
+                    <div class="lyrics-tools">
+                      <input type="file" id="lyrics-file" accept=".txt,.lrc,text/plain" hidden>
+                      <button class="ghost-btn" id="lyrics-import" type="button">Importer .txt/.lrc</button>
+                      <button class="ghost-btn" id="lyrics-search" type="button">Chercher les paroles</button>
+                      <button class="ghost-btn" id="lyrics-apply-all" type="button" hidden>Appliquer à toutes</button>
+                      <button class="ghost-btn" id="lyrics-clear" type="button">Effacer</button>
+                    </div>
+                  </div>
+                  <textarea id="meta-lyrics" rows="7" placeholder="Saisissez ou collez les paroles (texte simple ou format LRC synchronisé)…" spellcheck="false"></textarea>
+                  <p class="lyrics-status" id="lyrics-status" role="status" aria-live="polite" hidden></p>
+                  <p class="lyrics-hint" id="lyrics-hint"></p>
+                </div>
               </div>
             </section>
 
@@ -248,6 +267,13 @@
               </div>
 
               <div class="enrich-rows" id="enrich-rows"></div>
+
+              <div class="enrich-lyrics-option" id="enrich-lyrics-option" hidden>
+                <label>
+                  <input type="checkbox" id="enrich-use-synced">
+                  <span>Utiliser les paroles synchronisées (format LRC)</span>
+                </label>
+              </div>
 
               <div class="enrich-cover-diff" id="enrich-cover-diff" hidden>
                 <figure>
@@ -272,7 +298,7 @@
               <div class="batch-head">
                 <div>
                   <h3>Chansons de l'album</h3>
-                  <p>Même pochette et mêmes métadonnées pour toutes. Seuls le titre, la collaboration et le numéro de piste changent par chanson.</p>
+                  <p>Même pochette et mêmes métadonnées pour toutes. Seuls le titre, la collaboration, le numéro de piste et les paroles changent par chanson.</p>
                 </div>
                 <span class="count" id="batch-count">0</span>
               </div>
@@ -281,6 +307,7 @@
 
             <div class="meta-actions" id="meta-actions" hidden>
               <span class="meta-actions-name" id="meta-actions-name"></span>
+              <button class="ghost-btn" id="meta-reset" type="button">Réinitialiser</button>
               <a class="ghost-btn" id="meta-download-all" href="#" hidden>Télécharger tout (.zip)</a>
               <a class="ghost-btn" id="meta-download" href="#">Télécharger le fichier</a>
               <button class="primary-btn" id="meta-save" type="button">Enregistrer les métadonnées</button>

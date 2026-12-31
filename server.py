@@ -552,6 +552,17 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json({"ok": True, "info": info})
                 return
 
+            if path == "/api/metadata/search-lyrics":
+                data = self._read_json()
+                found = enrich.lookup_lyrics(
+                    str(data.get("artist") or ""),
+                    str(data.get("title") or ""),
+                    str(data.get("album") or ""),
+                    data.get("duration"),
+                )
+                self._send_json({"ok": True, "lyrics": found or None})
+                return
+
             if path == "/api/metadata/search-cover":
                 data = self._read_json()
                 cover_url = enrich.lookup_cover(
