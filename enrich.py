@@ -10,6 +10,7 @@ because it rate-limits hard and was returning 503.
 
 from __future__ import annotations
 
+import base64
 import difflib
 import json
 import re
@@ -115,32 +116,114 @@ def _search_deezer(artist: str, title: str) -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------- public
+def _candidates(artist: str, title: str) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = []
+    for adapter in (_search_itunes, _search_deezer):
+        try:
+            found.extend(adapter(artist, title))
+        except Exception:  # noqa: BLE001 - lookup is best effort
+            continue
+    return found
+
+
+def _rank(item: dict[str, Any]) -> float:
+    bonus = (0.1 if item.get("cover_url") else 0) + (0.05 if item.get("album") else 0)
+    return item.get("_match", 0) + bonus
+
+
+def _best(artist: str, title: str, require_cover: bool = False) -> dict[str, Any]:
+    pool = [c for c in _candidates(artist, title) if not require_cover or c.get("cover_url")]
+    if not pool:
+        return {}
+    best = max(pool, key=_rank)
+    if best.get("_match", 0) < 0.55 or _similarity(title, best.get("title", "")) < 0.5:
+        return {}
+    return best
+
+
+def _clean_result(item: dict[str, Any]) -> dict[str, Any]:
+    item.pop("_match", None)
+    item.pop("source", None)
+    return {key: value for key, value in item.items() if value}
+
+
 def lookup(artist: str, title: str, album: str = "") -> dict[str, Any]:
     """Find complete metadata for a track. Returns ``{}`` when unsure."""
     artist = str(artist or "").strip()
     title = str(title or "").strip()
     if not title:
         return {}
+    best = _best(artist, title)
+    return _clean_result(dict(best)) if best else {}
 
-    candidates: list[dict[str, Any]] = []
-    for adapter in (_search_itunes, _search_deezer):
-        try:
-            candidates.extend(adapter(artist, title))
-        except Exception:  # noqa: BLE001 - lookup is best effort
-            continue
 
-    if not candidates:
+def lookup_info(artist: str, title: str) -> dict[str, Any]:
+    """Like ``lookup`` but without the cover (tags only)."""
+    artist = str(artist or "").strip()
+    title = str(title or "").strip()
+    if not title:
         return {}
-
-    # Prefer a good match that also has a cover and an album name.
-    def rank(item: dict[str, Any]) -> float:
-        bonus = (0.1 if item.get("cover_url") else 0) + (0.05 if item.get("album") else 0)
-        return item.get("_match", 0) + bonus
-
-    best = max(candidates, key=rank)
-    if best.get("_match", 0) < 0.55 or _similarity(title, best.get("title", "")) < 0.5:
+    best = _best(artist, title)
+    if not best:
         return {}
+    result = _clean_result(dict(best))
+    result.pop("cover_url", None)
+    return result
 
-    best.pop("_match", None)
-    best.pop("source", None)
-    return {key: value for key, value in best.items() if value}
+
+def lookup_cover(artist: str, title: str, album: str = "") -> str:
+    """Find only the cover art URL (by track first, then by album)."""
+    artist = str(artist or "").strip()
+    title = str(title or "").strip()
+    album = str(album or "").strip()
+
+    if title:
+        best = _best(artist, title, require_cover=True)
+        if best.get("cover_url"):
+            return str(best["cover_url"])
+
+    if album:
+        pool = [c for c in _candidates(artist, album) if c.get("cover_url")]
+        if pool:
+            def score(item: dict[str, Any]) -> float:
+                return (
+                    0.6 * _similarity(album, item.get("album", ""))
+                    + 0.4 * _similarity(artist, item.get("artist", ""))
+                )
+
+            best = max(pool, key=score)
+            if score(best) >= 0.5:
+                return str(best["cover_url"])
+
+    return ""
+
+
+def fetch_image(url: str) -> dict[str, Any]:
+    """Download an image and return it as base64 with its mime type."""
+    url = str(url or "").strip()
+    if not url.startswith(("https://", "http://")):
+        raise ValueError("URL d'image invalide.")
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310 - online cover lookup
+        data = response.read(8 * 1024 * 1024)
+        content_type = (response.headers.get("Content-Type") or "").split(";")[0].strip()
+
+    if not data:
+        raise ValueError("Image vide.")
+
+    if content_type.startswith("image/"):
+        mime = content_type
+    elif data.startswith(b"\x89PNG"):
+        mime = "image/png"
+    elif data.startswith(b"\xff\xd8"):
+        mime = "image/jpeg"
+    elif data[:4] == b"RIFF":
+        mime = "image/webp"
+    else:
+        mime = "image/jpeg"
+
+    return {
+        "cover_url": url,
+        "cover_base64": base64.b64encode(data).decode("ascii"),
+        "mime": mime,
+    }

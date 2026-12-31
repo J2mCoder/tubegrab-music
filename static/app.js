@@ -51,7 +51,7 @@ const EMPTY_HTML = `
     <span class="empty-icon">
       <svg viewBox="0 0 24 24" fill="none"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 17v1.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
     </span>
-    <strong>Aucun téléchargement pour l'instant</strong>
+    <strong>Aucun téléchargement</strong>
     <span>Collez un lien ou cherchez une chanson pour commencer.</span>
   </div>`;
 
@@ -214,6 +214,7 @@ async function loadHealth() {
       $('#ffmpeg-banner').hidden = false;
     }
     $('#download-dir').textContent = health.download_dir || '';
+    $('#download-dir').title = health.download_dir || '';
 
     if (!health.curl_cffi) {
       $('#impersonate-check').disabled = true;
@@ -281,7 +282,7 @@ function renderResult(info) {
   const qualities = info.qualities || [];
   const best = qualities[0];
   const bestText = best
-    ? `Meilleure disponible — ${best.label}${best.badge ? ` ${best.badge}` : ''}`
+    ? `Meilleure · ${best.label}${best.badge ? ` ${best.badge}` : ''}`
     : 'Meilleure disponible';
 
   const qualityOptions = [
@@ -749,9 +750,39 @@ function initTabs() {
     try { localStorage.setItem('tubegrab.tab', name); } catch { /* stockage indisponible */ }
   };
 
+  const sidebar = $('#sidebar');
+  const menuToggle = $('#menu-toggle');
+  const closeMenu = () => {
+    if (!sidebar.classList.contains('menu-open')) return;
+    sidebar.classList.remove('menu-open');
+    menuToggle.setAttribute('aria-expanded', 'false');
+    menuToggle.setAttribute('aria-label', 'Ouvrir le menu');
+  };
+  const openMenu = () => {
+    sidebar.classList.add('menu-open');
+    menuToggle.setAttribute('aria-expanded', 'true');
+    menuToggle.setAttribute('aria-label', 'Fermer le menu');
+  };
+  menuToggle.addEventListener('click', () => {
+    if (sidebar.classList.contains('menu-open')) closeMenu();
+    else openMenu();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && sidebar.classList.contains('menu-open')) {
+      closeMenu();
+      menuToggle.focus();
+    }
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (sidebar.classList.contains('menu-open') && !sidebar.contains(event.target)) closeMenu();
+  });
+
   $('#main-tabs').addEventListener('click', (event) => {
     const tab = event.target.closest('.tab');
-    if (tab) activate(tab.dataset.tab);
+    if (tab) {
+      activate(tab.dataset.tab);
+      closeMenu();
+    }
   });
 
   let saved = 'video';
@@ -808,10 +839,6 @@ function init() {
   $('#url-input').addEventListener('paste', () => {
     setTimeout(() => $('#url-input').select(), 0);
   });
-
-  window.addEventListener('scroll', () => {
-    $('.topbar').classList.toggle('is-scrolled', window.scrollY > 8);
-  }, { passive: true });
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refreshTasks();

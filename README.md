@@ -39,7 +39,9 @@ conversion OGG fonctionnent immédiatement. S'il manque, lancez
 3. **Métadonnées** : déposez une chanson ou tout un album. La pochette et les
    métadonnées communes (album, année, genre…) s'appliquent à toutes les
    pistes ; seul le titre, la collaboration (feat.) et le numéro de piste se
-   règlent par chanson. Enregistrez puis téléchargez le fichier, ou tout
+   règlent par chanson. Les infos et la pochette peuvent aussi être cherchées
+   en ligne séparément (iTunes Search / Deezer), et l'image déjà intégrée au
+   fichier peut être extraite. Enregistrez puis téléchargez le fichier, ou tout
    l'album en `.zip`.
 
 Les fichiers téléchargés sont enregistrés dans `downloads/`. Les fichiers

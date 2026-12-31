@@ -26,7 +26,29 @@
     files: [],
     cover: null,
     coverChanged: false,
+    pending: null, // online result waiting for before/after confirmation
+    busy: false,
   };
+
+  /* ------------------------------------------------- background activity UI */
+  function showActivity(label) {
+    state.busy = true;
+    document.body.classList.add('is-busy');
+    $('#activity-label').textContent = label;
+    $('#activity').hidden = false;
+    $('#activity-bar').hidden = false;
+  }
+
+  function setActivityLabel(label) {
+    $('#activity-label').textContent = label;
+  }
+
+  function hideActivity() {
+    state.busy = false;
+    document.body.classList.remove('is-busy');
+    $('#activity').hidden = true;
+    $('#activity-bar').hidden = true;
+  }
 
   /* ------------------------------------------------------------ collab utils */
   function splitCollab(text) {
@@ -128,6 +150,11 @@
       state.coverChanged = true;
       renderCover();
     });
+    $('#cover-search').addEventListener('click', searchCoverOnline);
+    $('#cover-extract').addEventListener('click', extractCover);
+    $('#meta-search-info').addEventListener('click', searchInfoOnline);
+    $('#enrich-apply').addEventListener('click', applyPreview);
+    $('#enrich-cancel').addEventListener('click', cancelPreview);
 
     // Per-song inputs (title / collaboration / track) update the model live.
     $('#batch-list').addEventListener('input', (event) => {
@@ -165,6 +192,7 @@
   }
 
   async function uploadFiles(files) {
+    if (state.busy) return;
     // Replace the previous batch.
     for (const entry of state.files) {
       api('/api/upload/remove', {
@@ -176,7 +204,13 @@
 
     const loaded = [];
     let error = null;
-    for (const file of files) {
+    showActivity(`Import de ${files.length} fichier(s)…`);
+    for (let index = 0; index < files.length; index += 1) {
+      const file = files[index];
+      setActivityLabel(
+        `Import ${index + 1}/${files.length} : ${file.name} `
+        + '(envoi, puis conversion automatique si c\'est un WebM déguisé)…',
+      );
       try {
         loaded.push(await uploadOne(file));
       } catch (err) {
@@ -184,6 +218,7 @@
         break;
       }
     }
+    hideActivity();
 
     if (!loaded.length) {
       if (error) toast(error.message, 'err', 7000);
@@ -201,12 +236,16 @@
     state.coverChanged = false;
 
     fillForm();
+    const convertedCount = loaded.filter((item) => item.upload.converted_from).length;
+    const convertedNote = convertedCount
+      ? ` ${convertedCount} fichier(s) WebM déguisé(s) en MP3 ont été convertis en vrai MP3.`
+      : '';
     if (error) {
       toast(`Chargement interrompu : ${error.message}`, 'err', 7000);
     } else if (total > 1) {
-      toast(`${total} chansons chargées — une seule pochette et les mêmes métadonnées d'album pour toutes.`, 'ok', 4000);
+      toast(`${total} chansons chargées — une seule pochette et les mêmes métadonnées d'album pour toutes.${convertedNote}`, 'ok', 5000);
     } else {
-      toast(`« ${state.files[0].metadata.filename} » chargé.`, 'ok', 3000);
+      toast(`« ${state.files[0].metadata.filename} » chargé.${convertedNote}`, 'ok', 4000);
     }
   }
 
@@ -246,6 +285,7 @@
     $('#meta-editor').hidden = false;
     $('#batch-songs').hidden = false;
     $('#meta-actions').hidden = false;
+    hidePreview();
   }
 
   function renderRows() {
@@ -256,12 +296,18 @@
           <span class="batch-index">${index + 1}</span>
           <span>${escapeHtml(entry.upload.filename || entry.metadata.filename || '')}</span>
         </div>
-        <input type="text" data-index="${index}" data-field="title"
-               value="${escapeHtml(entry.title)}" placeholder="Titre de la chanson" autocomplete="off">
-        <input type="text" data-index="${index}" data-field="collab"
-               value="${escapeHtml(entry.collab)}" placeholder="Ex. Artiste invité" autocomplete="off">
-        <input type="text" data-index="${index}" data-field="track"
-               value="${escapeHtml(entry.track)}" placeholder="${index + 1}/${state.files.length}" autocomplete="off">
+        <label class="batch-field"><span>Titre</span>
+          <input type="text" data-index="${index}" data-field="title"
+                 value="${escapeHtml(entry.title)}" placeholder="Titre de la chanson" autocomplete="off">
+        </label>
+        <label class="batch-field"><span>Collaboration (feat.)</span>
+          <input type="text" data-index="${index}" data-field="collab"
+                 value="${escapeHtml(entry.collab)}" placeholder="Ex. Artiste invité" autocomplete="off">
+        </label>
+        <label class="batch-field"><span>Piste</span>
+          <input type="text" data-index="${index}" data-field="track"
+                 value="${escapeHtml(entry.track)}" placeholder="${index + 1}/${state.files.length}" autocomplete="off">
+        </label>
       </div>`).join('');
   }
 
@@ -272,14 +318,312 @@
     } else {
       frame.innerHTML = COVER_FALLBACK;
     }
+    $('#cover-extract').disabled = !state.cover;
+  }
+
+  /* -------------------------------------------------------- online lookups */
+  function searchTerms() {
+    const first = state.files[0] || {};
+    return {
+      artist: $('#meta-artist').value.trim() || $('#meta-albumartist').value.trim(),
+      title: (first.title || '').trim(),
+      album: $('#meta-album').value.trim(),
+    };
+  }
+
+  function flash(el) {
+    if (!el) return;
+    el.classList.add('changed');
+    setTimeout(() => el.classList.remove('changed'), 2000);
+  }
+
+  function setInput(selector, value) {
+    const el = $(selector);
+    if (el && value) {
+      el.value = value;
+      return el;
+    }
+    return null;
+  }
+
+  function setRowField(index, field, value) {
+    const entry = state.files[index];
+    if (!entry || value === undefined || value === null || value === '') return null;
+    entry[field] = value;
+    const input = document.querySelector(
+      `input[data-field="${field}"][data-index="${index}"]`,
+    );
+    if (input) input.value = value;
+    return input;
+  }
+
+  /* ------------------------------------------------------- before / after */
+  function currentValues() {
+    const first = state.files[0] || {};
+    return {
+      artist: $('#meta-artist').value.trim(),
+      albumartist: $('#meta-albumartist').value.trim(),
+      album: $('#meta-album').value.trim(),
+      year: $('#meta-year').value.trim(),
+      genre: $('#meta-genre').value.trim(),
+      disc: $('#meta-disc').value.trim(),
+      title: (first.title || '').trim(),
+      collab: cleanCollab(first.collab),
+      track: (first.track || '').trim(),
+    };
+  }
+
+  function infoDiff(before, info) {
+    const parts = info.artist ? splitCollab(info.artist) : { base: '', collab: '' };
+    const proposed = {
+      artist: parts.base || before.artist,
+      albumartist: info.albumartist || before.albumartist,
+      album: info.album || before.album,
+      year: info.year || before.year,
+      genre: info.genre || before.genre,
+      disc: info.disc || before.disc,
+      title: info.title || before.title,
+      collab: parts.collab ? cleanCollab(parts.collab) : before.collab,
+      track: info.track || before.track,
+    };
+    const labels = {
+      artist: 'Artiste principal',
+      albumartist: 'Artiste de l\'album',
+      album: 'Album',
+      year: 'Année',
+      genre: 'Genre',
+      disc: 'Disque',
+      title: 'Titre (1re chanson)',
+      collab: 'Collaboration (1re chanson)',
+      track: 'Piste (1re chanson)',
+    };
+    const rows = Object.keys(labels)
+      .filter((key) => String(proposed[key] || '') !== String(before[key] || ''))
+      .map((key) => ({ label: labels[key], before: before[key] || '', after: proposed[key] || '' }));
+    return { rows, proposed };
+  }
+
+  function rowsHtml(rows) {
+    const cell = (value) => (value
+      ? escapeHtml(value)
+      : '<span class="empty">— vide —</span>');
+    const header = `
+      <div class="enrich-row header">
+        <span>Champ</span><span>Avant</span><span>Après (en ligne)</span>
+      </div>`;
+    return header + rows.map((row) => `
+      <div class="enrich-row">
+        <span>${escapeHtml(row.label)}</span>
+        <span class="before">${cell(row.before)}</span>
+        <span class="after">${cell(row.after)}</span>
+      </div>`).join('');
+  }
+
+  function showPreview({ subtitle, rows, cover = null }) {
+    $('#enrich-subtitle').textContent = subtitle;
+    $('#enrich-rows').innerHTML = rowsHtml(rows);
+
+    const diff = $('#enrich-cover-diff');
+    if (cover) {
+      diff.hidden = false;
+      const beforeImg = $('#enrich-before-img');
+      const beforeNone = $('#enrich-before-none');
+      if (cover.before) {
+        beforeImg.hidden = false;
+        beforeNone.hidden = true;
+        beforeImg.src = `data:${cover.before.mime};base64,${cover.before.base64}`;
+      } else {
+        beforeImg.hidden = true;
+        beforeImg.removeAttribute('src');
+        beforeNone.hidden = false;
+      }
+      $('#enrich-after-img').src =
+        `data:${cover.after.mime};base64,${cover.after.base64}`;
+    } else {
+      diff.hidden = true;
+    }
+
+    const panel = $('#enrich-preview');
+    panel.hidden = false;
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function hidePreview() {
+    const panel = $('#enrich-preview');
+    if (panel) panel.hidden = true;
+    state.pending = null;
+  }
+
+  function cancelPreview() {
+    hidePreview();
+    toast('Recherche annulée : rien n\'a été modifié.', 'info', 3000);
+  }
+
+  function applyPreview() {
+    const pending = state.pending;
+    if (!pending) return;
+
+    if (pending.kind === 'info') {
+      const { before, proposed } = pending;
+      const changed = [];
+      const common = {
+        artist: '#meta-artist',
+        albumartist: '#meta-albumartist',
+        album: '#meta-album',
+        year: '#meta-year',
+        genre: '#meta-genre',
+        disc: '#meta-disc',
+      };
+      Object.entries(common).forEach(([key, selector]) => {
+        if (proposed[key] && proposed[key] !== before[key]) {
+          changed.push(setInput(selector, proposed[key]));
+        }
+      });
+      ['title', 'collab', 'track'].forEach((field) => {
+        if (proposed[field] && proposed[field] !== before[field]) {
+          changed.push(setRowField(0, field, proposed[field]));
+        }
+      });
+      changed.filter(Boolean).forEach(flash);
+      hidePreview();
+      toast('Infos appliquées. Cliquez sur Enregistrer pour les écrire dans le(s) fichier(s).', 'ok', 4000);
+      return;
+    }
+
+    state.cover = pending.cover;
+    state.coverChanged = true;
+    renderCover();
+    flash($('#cover-frame'));
+    hidePreview();
+    toast('Pochette appliquée. Cliquez sur Enregistrer pour l\'écrire dans le(s) fichier(s).', 'ok', 4000);
+  }
+
+  async function searchInfoOnline() {
+    if (!state.files.length || state.busy) return;
+    const button = $('#meta-search-info');
+    const { artist, title } = searchTerms();
+    if (!title && !artist) {
+      toast('Renseignez au moins un titre ou un artiste, puis lancez la recherche.', 'err', 5000);
+      return;
+    }
+
+    button.disabled = true;
+    const label = button.textContent;
+    button.textContent = 'Recherche…';
+    showActivity('Recherche des infos en ligne…');
+    try {
+      const { info } = await api('/api/metadata/search-info', {
+        method: 'POST',
+        body: JSON.stringify({ artist, title }),
+      });
+      if (!info || !Object.keys(info).length) {
+        toast('Aucune correspondance trouvée en ligne pour cette chanson.', 'err', 6000);
+        return;
+      }
+
+      // Nothing is applied yet: show the before/after differences first.
+      // Album fields are shared; title/collab/track concern the first song,
+      // the other songs keep their own title and collaboration.
+      const before = currentValues();
+      const { rows, proposed } = infoDiff(before, info);
+      if (!rows.length) {
+        toast('Déjà à jour : les infos en ligne correspondent à celles du fichier.', 'info', 4000);
+        return;
+      }
+      state.pending = { kind: 'info', before, proposed };
+      showPreview({
+        subtitle: 'Infos trouvées en ligne — comparez l\'avant et l\'après, puis cliquez sur « Appliquer » (la pochette ne sera pas touchée).',
+        rows,
+      });
+      toast('Résultat trouvé : vérifiez l\'aperçu avant / après.', 'info', 3500);
+    } catch (error) {
+      toast(error.message, 'err', 7000);
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
+      hideActivity();
+    }
+  }
+
+  async function searchCoverOnline() {
+    if (!state.files.length || state.busy) return;
+    const button = $('#cover-search');
+    const terms = searchTerms();
+    if (!terms.title && !terms.artist && !terms.album) {
+      toast('Renseignez un titre, un artiste ou un album, puis lancez la recherche.', 'err', 5000);
+      return;
+    }
+
+    button.disabled = true;
+    const label = button.textContent;
+    button.textContent = 'Recherche…';
+    showActivity('Recherche de la pochette en ligne…');
+    try {
+      const { cover } = await api('/api/metadata/search-cover', {
+        method: 'POST',
+        body: JSON.stringify(terms),
+      });
+      if (!cover) {
+        toast('Aucune pochette trouvée en ligne pour cette chanson.', 'err', 6000);
+        return;
+      }
+      const found = { mime: cover.mime, base64: cover.cover_base64 };
+      if (state.cover && state.cover.base64 === found.base64) {
+        toast('La pochette en ligne est déjà celle du fichier.', 'info', 4000);
+        return;
+      }
+      state.pending = { kind: 'cover', cover: found };
+      showPreview({
+        subtitle: 'Pochette trouvée en ligne — comparez l\'avant et l\'après, puis cliquez sur « Appliquer » pour l\'utiliser sur toutes les chansons.',
+        rows: [{
+          label: 'Pochette',
+          before: state.cover ? `Image actuelle (${state.cover.mime})` : '',
+          after: `Pochette en ligne (${cover.mime})`,
+        }],
+        cover: { before: state.cover, after: found },
+      });
+      toast('Pochette trouvée : vérifiez l\'aperçu avant / après.', 'info', 3500);
+    } catch (error) {
+      toast(error.message, 'err', 7000);
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
+      hideActivity();
+    }
+  }
+
+  function extractCover() {
+    if (!state.cover) return;
+    const extensions = {
+      'image/png': 'png',
+      'image/jpeg': 'jpg',
+      'image/webp': 'webp',
+      'image/gif': 'gif',
+    };
+    const ext = extensions[state.cover.mime] || 'jpg';
+    const first = state.files[0] || {};
+    const base = ($('#meta-album').value.trim()
+      || (first.title || '').trim()
+      || (first.upload?.filename || 'pochette').replace(/\.[^.]+$/, ''))
+      .replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')
+      .trim() || 'pochette';
+
+    const link = document.createElement('a');
+    link.href = `data:${state.cover.mime};base64,${state.cover.base64}`;
+    link.download = `${base}.${ext}`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    toast('Image extraite du fichier.', 'ok', 3000);
   }
 
   /* -------------------------------------------------------------------- save */
   async function save() {
-    if (!state.files.length) return;
+    if (!state.files.length || state.busy) return;
     const button = $('#meta-save');
     const label = button.textContent;
     button.disabled = true;
+    showActivity('Enregistrement des métadonnées…');
 
     try {
       const shared = {};
@@ -300,6 +644,9 @@
         button.textContent = state.files.length > 1
           ? `Enregistrement ${index + 1}/${state.files.length}…`
           : 'Enregistrement…';
+        setActivityLabel(
+          `Écriture des métadonnées ${index + 1}/${state.files.length} : ${entry.upload.filename}…`,
+        );
 
         try {
           const payload = {
@@ -341,6 +688,7 @@
     } finally {
       button.disabled = false;
       button.textContent = label;
+      hideActivity();
     }
   }
 

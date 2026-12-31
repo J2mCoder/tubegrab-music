@@ -28,7 +28,8 @@ from mutagen.id3 import (
     PictureType,
 )
 from mutagen.id3 import ID3NoHeaderError
-from mutagen.mp3 import MP3
+from mutagen import MutagenError
+from mutagen.mp3 import MP3, HeaderNotFoundError
 from mutagen.mp4 import MP4, MP4Cover
 from mutagen.oggopus import OggOpus
 from mutagen.oggvorbis import OggVorbis
@@ -53,6 +54,28 @@ VORBIS_KEYS = {
     "comment": "comment",
     "composer": "composer",
 }
+
+def _sniff_kind(path: str) -> str | None:
+    """Detect the real format from magic bytes (misnamed files happen)."""
+    try:
+        with open(path, "rb") as handle:
+            head = handle.read(64)
+    except OSError:
+        return None
+    if head.startswith(b"\x1a\x45\xdf\xa3"):
+        return ".webm"  # Matroska/WebM (often an Opus file renamed .mp3)
+    if head.startswith(b"fLaC"):
+        return ".flac"
+    if head.startswith(b"OggS"):
+        return ".opus" if b"OpusHead" in head else ".ogg"
+    if len(head) >= 8 and head[4:8] == b"ftyp":
+        return ".m4a"
+    if head.startswith(b"ID3"):
+        return ".mp3"
+    if len(head) >= 2 and head[0] == 0xFF and (head[1] & 0xE0) == 0xE0:
+        return ".mp3"
+    return None
+
 
 MP4_KEYS = {
     "title": "\xa9nam",
@@ -134,8 +157,22 @@ def _decode_cover(value: str | None) -> bytes | None:
 
 # ------------------------------------------------------------------- read tags
 def _read_mp3(path: str) -> dict[str, Any]:
-    audio = MP3(path)
-    tags = audio.tags
+    length = 0.0
+    try:
+        audio = MP3(path)
+        tags = audio.tags
+        length = audio.info.length if audio.info else 0.0
+    except (HeaderNotFoundError, MutagenError):
+        # No valid MPEG audio frame (truncated/corrupt file): the ID3 tags
+        # themselves can still be readable even without playable audio.
+        try:
+            tags = ID3(path)
+        except ID3NoHeaderError as exc:
+            raise ValueError(
+                "Fichier MP3 illisible : aucune trame audio MPEG ni étiquette ID3 "
+                "trouvée. Le fichier est peut-être corrompu, incomplet, ou ce n'est "
+                "pas un vrai MP3 (mauvaise extension ?)."
+            ) from exc
     data: dict[str, Any] = {}
 
     def first(frame_id: str) -> str:
@@ -166,7 +203,7 @@ def _read_mp3(path: str) -> dict[str, Any]:
             front = next((p for p in pictures if p.type == PictureType.COVER_FRONT), pictures[0])
             cover = bytes(front.data)
     data["cover"] = _cover_payload(cover)
-    data["duration"] = audio.info.length
+    data["duration"] = length
     return data
 
 
@@ -227,20 +264,37 @@ def read_metadata(path: str) -> dict[str, Any]:
     if ext not in SUPPORTED_EXTENSIONS:
         raise ValueError(f"Format non pris en charge : {ext or 'inconnu'}")
 
-    if ext == ".mp3":
-        data = _read_mp3(path)
-    elif ext in (".m4a", ".mp4"):
-        data = _read_mp4(path)
-    elif ext == ".flac":
-        data = _read_vorbis(path, FLAC(path))
-    elif ext == ".opus":
-        data = _read_vorbis(path, OggOpus(path))
-    else:
-        data = _read_vorbis(path, OggVorbis(path))
+    # Trust the file content over the extension when it is recognizable.
+    kind = _sniff_kind(path) or ext
+    if kind == ".webm":
+        raise ValueError(
+            "Ce fichier est en réalité un WebM (audio Opus), pas un MP3 : ses "
+            "métadonnées ne peuvent pas être éditées directement. L'éditeur le "
+            "convertit automatiquement en MP3 à l'import (ffmpeg requis)."
+        )
+    try:
+        if kind == ".mp3":
+            data = _read_mp3(path)
+        elif kind in (".m4a", ".mp4"):
+            data = _read_mp4(path)
+        elif kind == ".flac":
+            data = _read_vorbis(path, FLAC(path))
+        elif kind == ".opus":
+            data = _read_vorbis(path, OggOpus(path))
+        else:
+            data = _read_vorbis(path, OggVorbis(path))
+    except ValueError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - mutagen errors vary by format
+        label = kind.lstrip(".").upper()
+        raise ValueError(
+            f"Fichier {label} illisible ou corrompu : impossible de lire ses "
+            f"métadonnées ({exc})."
+        ) from exc
 
     for field in FIELDS:
         data.setdefault(field, "")
-    data["format"] = ext.lstrip(".").upper()
+    data["format"] = kind.lstrip(".").upper()
     data["filename"] = os.path.basename(path)
     data["size"] = os.path.getsize(path)
     return data
@@ -255,6 +309,18 @@ def _write_mp3(path: str, fields: dict[str, str], cover: bytes | None) -> None:
     try:
         tags = ID3(path)
     except ID3NoHeaderError:
+        # No tags yet: only accept files that really contain MPEG audio.
+        try:
+            with open(path, "rb") as handle:
+                head = handle.read(2)
+        except OSError:
+            head = b""
+        if not (len(head) == 2 and head[0] == 0xFF and (head[1] & 0xE0) == 0xE0):
+            raise ValueError(
+                "Fichier MP3 illisible : aucune trame audio MPEG ni étiquette ID3 "
+                "trouvée. Le fichier est peut-être corrompu, incomplet, ou ce n'est "
+                "pas un vrai MP3 (mauvaise extension ?)."
+            )
         tags = ID3()
 
     frames = {
@@ -391,14 +457,30 @@ def write_metadata(path: str, fields: dict[str, Any], cover_base64: str | None =
 
     clean = _clean(fields)
     cover = _decode_cover(cover_base64)
+    kind = _sniff_kind(path) or ext
+    if kind == ".webm":
+        raise ValueError(
+            "Ce fichier est en réalité un WebM (audio Opus), pas un MP3 : ses "
+            "métadonnées ne peuvent pas être éditées directement. L'éditeur le "
+            "convertit automatiquement en MP3 à l'import (ffmpeg requis)."
+        )
 
-    if ext == ".mp3":
-        _write_mp3(path, clean, cover)
-    elif ext in (".m4a", ".mp4"):
-        _write_mp4(path, clean, cover)
-    elif ext == ".flac":
-        _write_flac(path, clean, cover)
-    elif ext == ".opus":
-        _write_vorbis(path, OggOpus(path), clean, cover)
-    else:
-        _write_vorbis(path, OggVorbis(path), clean, cover)
+    try:
+        if kind == ".mp3":
+            _write_mp3(path, clean, cover)
+        elif kind in (".m4a", ".mp4"):
+            _write_mp4(path, clean, cover)
+        elif kind == ".flac":
+            _write_flac(path, clean, cover)
+        elif kind == ".opus":
+            _write_vorbis(path, OggOpus(path), clean, cover)
+        else:
+            _write_vorbis(path, OggVorbis(path), clean, cover)
+    except ValueError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - mutagen errors vary by format
+        label = kind.lstrip(".").upper()
+        raise ValueError(
+            f"Fichier {label} illisible ou corrompu : impossible d'y écrire "
+            f"les métadonnées ({exc})."
+        ) from exc

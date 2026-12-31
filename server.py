@@ -23,6 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import downloader
+import enrich
 import metadata
 import sources
 
@@ -88,6 +89,27 @@ def cleanup_uploads() -> None:
                 os.remove(path)
         except OSError:
             pass
+
+
+def convert_webm_to_mp3(src_path: str, dst_path: str) -> bool:
+    """Re-encode a WebM/Opus file (often renamed .mp3) as a real MP3."""
+    ffmpeg_dir = downloader.FFMPEG_LOCATION
+    if not ffmpeg_dir:
+        return False
+    ffmpeg = os.path.join(ffmpeg_dir, "ffmpeg.exe" if os.name == "nt" else "ffmpeg")
+    try:
+        result = subprocess.run(
+            [ffmpeg, "-y", "-i", src_path, "-vn", "-c:a", "libmp3lame", "-b:a", "192k", dst_path],
+            capture_output=True,
+            timeout=600,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return (
+        result.returncode == 0
+        and os.path.isfile(dst_path)
+        and os.path.getsize(dst_path) > 0
+    )
 
 
 def upload_file(upload_id: str) -> str | None:
@@ -454,16 +476,36 @@ class Handler(BaseHTTPRequestHandler):
                 raw = self.rfile.read(length)
                 filename = os.path.basename(unquote(self.headers.get("X-Filename") or "audio.mp3")) or "audio.mp3"
                 ext = os.path.splitext(filename)[1].lower()
-                if ext not in metadata.SUPPORTED_EXTENSIONS:
-                    raise ValueError("Format non pris en charge (MP3, M4A, FLAC, OGG).")
+                if ext not in metadata.SUPPORTED_EXTENSIONS + (".webm",):
+                    raise ValueError("Format non pris en charge (MP3, M4A, FLAC, OGG, WebM).")
                 upload_id = uuid.uuid4().hex
-                with open(os.path.join(UPLOAD_DIR, upload_id + ext), "wb") as handle:
+                saved_path = os.path.join(UPLOAD_DIR, upload_id + ext)
+                with open(saved_path, "wb") as handle:
                     handle.write(raw)
+
+                # Files downloaded elsewhere are often WebM/Opus renamed .mp3:
+                # convert them to a real MP3 so tags and players accept them.
+                converted_from = ""
+                if metadata._sniff_kind(saved_path) == ".webm":
+                    # Distinct temp name: ffmpeg refuses identical in/out paths.
+                    tmp_mp3 = os.path.join(UPLOAD_DIR, upload_id + ".converted.mp3")
+                    if convert_webm_to_mp3(saved_path, tmp_mp3):
+                        os.remove(saved_path)
+                        saved_path = os.path.join(UPLOAD_DIR, upload_id + ".mp3")
+                        os.replace(tmp_mp3, saved_path)
+                        ext = ".mp3"
+                        converted_from = "webm"
+
                 with open(os.path.join(UPLOAD_DIR, upload_id + ".json"), "w", encoding="utf-8") as handle:
                     json.dump({"filename": filename}, handle)
                 self._send_json({
                     "ok": True,
-                    "upload": {"id": upload_id, "filename": filename, "size": len(raw)},
+                    "upload": {
+                        "id": upload_id,
+                        "filename": filename,
+                        "size": os.path.getsize(saved_path) if os.path.isfile(saved_path) else len(raw),
+                        "converted_from": converted_from,
+                    },
                 })
                 return
 
@@ -499,6 +541,26 @@ class Handler(BaseHTTPRequestHandler):
                 info = metadata.read_metadata(file_path)
                 info["id"] = re.sub(r"[^0-9a-f]", "", upload_id.lower())
                 self._send_json({"ok": True, "metadata": info})
+                return
+
+            if path == "/api/metadata/search-info":
+                data = self._read_json()
+                info = enrich.lookup_info(
+                    str(data.get("artist") or ""),
+                    str(data.get("title") or ""),
+                )
+                self._send_json({"ok": True, "info": info})
+                return
+
+            if path == "/api/metadata/search-cover":
+                data = self._read_json()
+                cover_url = enrich.lookup_cover(
+                    str(data.get("artist") or ""),
+                    str(data.get("title") or ""),
+                    str(data.get("album") or ""),
+                )
+                cover = enrich.fetch_image(cover_url) if cover_url else None
+                self._send_json({"ok": True, "cover": cover})
                 return
 
             self._send_error_json("Route inconnue.", 404)

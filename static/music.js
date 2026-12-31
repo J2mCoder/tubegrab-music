@@ -11,7 +11,19 @@
     results: [],
     busy: false,
     lastQuery: '',
+    jamendoMissing: false,
   };
+
+  function updateSourceNote() {
+    const note = $('#source-note');
+    if (state.source === 'jamendo' && state.jamendoMissing) {
+      note.hidden = false;
+      note.innerHTML = 'Jamendo nécessite une clé gratuite : définissez <code>JAMENDO_CLIENT_ID</code>. Les autres sources fonctionnent sans configuration.';
+    } else {
+      note.hidden = true;
+      note.innerHTML = '';
+    }
+  }
 
   function init() {
     $('#music-form').addEventListener('submit', (event) => {
@@ -24,6 +36,7 @@
       if (!chip) return;
       state.source = chip.dataset.source;
       $$('.source-chip').forEach((item) => item.classList.toggle('active', item === chip));
+      updateSourceNote();
       if (state.lastQuery) search(state.lastQuery);
     });
 
@@ -40,11 +53,8 @@
   async function checkSources() {
     try {
       const health = await api('/api/health');
-      if (health.jamendo === false) {
-        const note = $('#source-note');
-        note.hidden = false;
-        note.innerHTML = 'Jamendo nécessite une clé gratuite : définissez <code>JAMENDO_CLIENT_ID</code>. Les autres sources fonctionnent sans configuration.';
-      }
+      state.jamendoMissing = health.jamendo === false;
+      updateSourceNote();
     } catch {
       /* serveur hors ligne : la recherche affichera l'erreur */
     }
@@ -123,10 +133,12 @@
         <article class="track">
           <div class="track-cover">
             ${item.thumbnail ? `<img src="${escapeHtml(item.thumbnail)}" alt="" loading="lazy">` : ''}
-            <span class="track-source">${escapeHtml(SOURCE_LABELS[item.source] || item.source)}</span>
           </div>
           <div class="track-main">
-            <h3>${escapeHtml(item.title)}</h3>
+            <div class="track-title">
+              <h3>${escapeHtml(item.title)}</h3>
+              <span class="track-source">${escapeHtml(SOURCE_LABELS[item.source] || item.source)}</span>
+            </div>
             <p>${meta || 'Artiste inconnu'}</p>
           </div>
           <button class="primary-btn small" type="button" data-track="${escapeHtml(item.key)}">
